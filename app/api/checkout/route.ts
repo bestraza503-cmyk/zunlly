@@ -13,6 +13,7 @@ export async function POST(request: Request) {
     let bodyData: any = {}
     let screenshotFile: File | null = null
 
+    // Form Data Handle karna
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData()
       bodyData = {
@@ -38,18 +39,19 @@ export async function POST(request: Request) {
     const email = String(bodyData.email || user?.email || 'guest@zunlly.com').trim()
     const address = String(bodyData.address || '').trim()
     const city = String(bodyData.city || '').trim()
-    const postalCode = String(bodyData.postalCode || '').trim()
+    const postalCode = String(bodyData.postalCode || '').trim() // Optional
     const notes = String(bodyData.notes || '').trim()
     const total_amount = Number(bodyData.total_amount) || 0 
     const paymentMethod = String(bodyData.paymentMethod || 'cod')
     const idempotencyKey = String(bodyData.idempotencyKey || crypto.randomUUID())
     const items = Array.isArray(bodyData.items) ? bodyData.items : []
 
-    if (!customerName || !phone || !address || !city || !postalCode || !items.length) {
+    // Validation (Postal code hata diya kyunki wo optional hai)
+    if (!customerName || !phone || !address || !city || !items.length) {
       return NextResponse.json({ error: "Please complete all required checkout fields." }, { status: 400 })
     }
 
-    // Screenshot Upload
+    // Screenshot Upload (Advance Payment ke liye)
     let screenshotUrl = null
     if (paymentMethod === 'advance' && screenshotFile && screenshotFile.size > 0) {
       const fileExt = screenshotFile.name.split('.').pop()
@@ -70,7 +72,7 @@ export async function POST(request: Request) {
       screenshotUrl = publicUrl
     }
 
-    // ✅ 1. DIRECT INSERT: Order create karo
+    // ✅ 1. ORDER CREATE KARO
     const { data: orderData, error: orderError } = await supabase
       .from('orders')
       .insert({
@@ -93,9 +95,10 @@ export async function POST(request: Request) {
     }
 
     const orderId = orderData.id
+    // ✅ Tracking Number (Order ID ke pehle 8 characters)
     const displayOrderNumber = orderId.slice(0, 8).toUpperCase()
 
-    // ✅ 2. DIRECT INSERT: Order Items create karo
+    // ✅ 2. ORDER ITEMS CREATE KARO
     const productIds = items.map((i: any) => i.product_id)
     const { data: productsData } = await supabase
       .from('products')
@@ -121,21 +124,32 @@ export async function POST(request: Request) {
 
       if (itemsError) {
         console.error("❌ REAL ITEMS INSERT ERROR:", itemsError)
+        // Rollback: Agar items save nahi hue to order delete kar do
         await supabase.from('orders').delete().eq('id', orderId)
         return NextResponse.json({ error: `Items Error: ${itemsError.message || 'Check terminal'}` }, { status: 400 })
       }
     }
 
-    // ✅ 3. EMAIL BHEJO (Ab await kar rahe hain taake error foran dikhe)
+    // ✅ 3. EMAIL BHEJO (Tracking Number aur Logo ke sath)
     if (email && email !== 'guest@zunlly.com') {
       console.log("📨 Sending email to:", email);
-      const emailResult = await sendOrderConfirmationEmail(email, displayOrderNumber, total_amount, customerName);
+      
+      const emailResult = await sendOrderConfirmationEmail(
+        email, 
+        displayOrderNumber, // #D814844F
+        total_amount, 
+        customerName
+      );
+      
       if (!emailResult.success) {
         console.error("❌ EMAIL FAILED:", emailResult.error);
+        // Note: Email fail hone par hum order cancel nahi karte, bas log karte hain.
       }
     }
 
-    return NextResponse.json({ order: { id: orderId, order_number: displayOrderNumber } }, { status: 201 })
+    return NextResponse.json({ 
+      order: { id: orderId, order_number: displayOrderNumber } 
+    }, { status: 201 })
 
   } catch (error: any) {
     console.error("❌ API CRASH ERROR:", error)

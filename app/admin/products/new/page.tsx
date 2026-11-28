@@ -2,29 +2,30 @@
 
 import Link from 'next/link'
 import { createProduct } from '../actions'
-import { ArrowLeft, UploadCloud, Package, DollarSign, Layers, Star, ShieldCheck, Tag, X } from 'lucide-react'
+import { ArrowLeft, UploadCloud, Package, DollarSign, Layers, Star, ShieldCheck, Tag, X, CheckCircle2 } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 
 export default function NewProductPage() {
   const [previews, setPreviews] = useState<string[]>([])
-  // ✅ Files ko hold karne ke liye state
   const [files, setFiles] = useState<File[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  // ✅ Images add karne ka logic (Purani + Nayi)
+  // ✅ Naya state: success modal ke liye
+  const [showSuccess, setShowSuccess] = useState(false)
+  const router = useRouter()
+
+  // ✅ Images add karne ka logic
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newFiles = e.target.files
     if (!newFiles || newFiles.length === 0) return
 
-    // Nayi files ko purani files ke sath mila do
     const combinedFiles = [...files, ...Array.from(newFiles)]
     setFiles(combinedFiles)
 
-    // Preview URLs banao
     const newPreviews = combinedFiles.map(file => URL.createObjectURL(file))
     setPreviews(newPreviews)
 
-    // DataTransfer ka use karke input ki value update karo taake form submit pe saari images jayein
     const dataTransfer = new DataTransfer()
     combinedFiles.forEach(file => dataTransfer.items.add(file))
     if (fileInputRef.current) {
@@ -32,7 +33,7 @@ export default function NewProductPage() {
     }
   }
 
-  // ✅ Image remove karne ka logic
+  // ✅ Image remove
   const removeImage = (indexToRemove: number) => {
     const updatedFiles = files.filter((_, index) => index !== indexToRemove)
     setFiles(updatedFiles)
@@ -40,11 +41,21 @@ export default function NewProductPage() {
     const updatedPreviews = updatedFiles.map(file => URL.createObjectURL(file))
     setPreviews(updatedPreviews)
 
-    // Input value update karo
     const dataTransfer = new DataTransfer()
     updatedFiles.forEach(file => dataTransfer.items.add(file))
     if (fileInputRef.current) {
       fileInputRef.current.files = dataTransfer.files
+    }
+  }
+
+  // ✅ FORM SUBMIT HANDLER (naya) — success pe modal dikhata hai
+  const handleSubmit = async (formData: FormData) => {
+    try {
+      await createProduct(formData)
+      setShowSuccess(true)   // 🎉 modal open
+    } catch (err) {
+      console.error(err)
+      alert('Kuch masla hua, dobara try karo.')
     }
   }
 
@@ -59,9 +70,11 @@ export default function NewProductPage() {
         </div>
       </div>
       
-      <form action={createProduct} encType="multipart/form-data" className="grid lg:grid-cols-[1fr_380px] gap-6 items-start">
+      {/* ✅ action={handleSubmit} kiya (createProduct direct nahi) */}
+      <form action={handleSubmit} encType="multipart/form-data" className="grid lg:grid-cols-[1fr_380px] gap-6 items-start">
         
         <div className="space-y-6">
+          {/* ... tumhara saara existing form code waisa hi rahega ... */}
           <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-[#eadfce] space-y-5">
             <h2 className="font-serif text-xl border-b border-[#eadfce] pb-3 mb-4 text-[#3b281c] flex items-center gap-2">
               <Package size={20} className="text-[#c46c3b]"/> Basic Information
@@ -76,6 +89,7 @@ export default function NewProductPage() {
             </div>
           </div>
 
+          {/* ... Specifications, Features sections bhi waisa hi ... */}
           <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-[#eadfce] space-y-5">
             <h2 className="font-serif text-xl border-b border-[#eadfce] pb-3 mb-4 text-[#3b281c] flex items-center gap-2">
               <Tag size={20} className="text-[#c46c3b]"/> Specifications
@@ -104,11 +118,8 @@ export default function NewProductPage() {
         </div>
 
         <div className="space-y-6 lg:sticky lg:top-6">
-          
-          {/* ✅ MULTIPLE IMAGE UPLOAD */}
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-[#eadfce]">
             <h2 className="font-serif text-xl border-b border-[#eadfce] pb-3 mb-4 text-[#3b281c]">Product Images *</h2>
-            
             <div className="border-2 border-dashed border-[#d8d1c5] p-6 text-center rounded-xl bg-[#fbf7f1] hover:bg-[#f8f7f4] transition-colors relative group">
               <input 
                 ref={fileInputRef}
@@ -127,7 +138,6 @@ export default function NewProductPage() {
               <p className="text-xs text-[#8a6b58] mt-1">Multiple images allowed (JPG, PNG)</p>
             </div>
 
-            {/* ✅ Image Preview Grid */}
             {previews.length > 0 && (
               <div className="mt-4 grid grid-cols-3 gap-2">
                 {previews.map((src, i) => (
@@ -146,12 +156,10 @@ export default function NewProductPage() {
             )}
           </div>
 
-          {/* ✅ PRICE & DISCOUNT */}
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-[#eadfce] space-y-5">
             <h2 className="font-serif text-xl border-b border-[#eadfce] pb-3 mb-4 text-[#3b281c] flex items-center gap-2">
               <DollarSign size={20} className="text-[#c46c3b]"/> Price & Stock
             </h2>
-            
             <div>
               <label className="block text-sm font-bold mb-2">Real Price (PKR) *</label>
               <div className="relative">
@@ -159,7 +167,6 @@ export default function NewProductPage() {
                 <input required type="number" name="price" placeholder="4500" className="w-full border p-3.5 pl-14 rounded-xl font-semibold" />
               </div>
             </div>
-
             <div className="grid grid-cols-1 gap-5 pt-2 border-t border-[#eadfce]/50">
               <div>
                 <label className="block text-sm font-bold mb-2 text-[#c46c3b]">Discounted Price (Optional)</label>
@@ -173,7 +180,6 @@ export default function NewProductPage() {
                 <input type="datetime-local" name="sale_end_date" className="w-full border border-[#c46c3b]/30 p-3.5 rounded-xl bg-orange-50/30 text-sm" />
               </div>
             </div>
-
             <div>
               <label className="block text-sm font-bold mb-2">Stock Quantity *</label>
               <input required type="number" name="stock" placeholder="e.g. 50" className="w-full border p-3.5 rounded-xl" />
@@ -193,6 +199,50 @@ export default function NewProductPage() {
           </button>
         </div>
       </form>
+
+      {/* ✅ SUCCESS MODAL — Zunlly logo + message */}
+      {showSuccess && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-3xl p-8 md:p-10 max-w-md w-full text-center shadow-2xl animate-[popIn_0.4s_ease]">
+            {/* Zunlly Logo */}
+            <img 
+              src="/logo.png" 
+              alt="Zunlly" 
+              className="w-28 mx-auto mb-6"
+            />
+
+            {/* Success Icon */}
+            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <CheckCircle2 size={36} className="text-green-600" />
+            </div>
+
+            <h2 className="font-serif text-2xl text-[#3b281c] mb-2">
+              🎉 Your Listing is Live!
+            </h2>
+            <p className="text-[#8a6b58] text-sm mb-8">
+              Aapki listing successfully publish ho gayi hai aur ab live hai.
+            </p>
+
+            <button
+              onClick={() => {
+                setShowSuccess(false)
+                router.push('/admin/products')
+              }}
+              className="w-full bg-[#1d1c1a] text-white py-3.5 rounded-xl font-bold hover:bg-[#c46c3b] transition-colors"
+            >
+              Great, Thanks!
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ✅ popIn animation (yahin inline style tag se daal diya) */}
+      <style jsx global>{`
+        @keyframes popIn {
+          0% { transform: scale(0.7); opacity: 0; }
+          100% { transform: scale(1); opacity: 1; }
+        }
+      `}</style>
     </div>
   )
 }
