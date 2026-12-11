@@ -369,7 +369,7 @@ export function ZunllyHome({
       {/* ANNOUNCEMENT BAR */}
       <div className="bg-[#3e2723] py-2.5 sm:py-2 text-center">
         <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[.15em] text-[#f4ebe1]">
-          Free Delivery Over Rs 5,000 | 100% Authentic | Easy Returns
+         🚚 FREE SHIPPING OVER Rs. 5,000 | 🎉 30% OFF – OPENING DISCOUNT | SHOP NOW!
         </p>
       </div>
 
