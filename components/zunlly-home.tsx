@@ -636,8 +636,8 @@ export function ZunllyHome({
           </motion.div>
           <motion.div initial="hidden" whileInView="visible" viewport={{ once: true, margin: "-50px" }} variants={staggerContainer} className="grid gap-3 sm:gap-6 md:grid-cols-3">
             {[
-              ['For Him', '/shop?category=for-him', '/img2.png'],
-              ['For Her', '/shop?category=for-her', '/img1.png'],
+              ['For Him', '/shop?category=for-him', '/img4.png'],
+              ['For Her', '/shop?category=for-her', '/img5.png'],
               ['Unisex', '/shop?category=unisex', '/img3.png']
             ].map(([name, href, image]) => (
               <motion.div key={name} variants={fadeUp}>
