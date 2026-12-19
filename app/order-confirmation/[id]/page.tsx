@@ -13,8 +13,6 @@ import {
   ArrowLeft,
   ShieldCheck,
   Clock,
-  CreditCard,
-  Home,
 } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
@@ -62,24 +60,57 @@ export default async function OrderConfirmationPage({
     notFound()
   }
 
-  // ✅ Smart Data Extraction (multiple possible column names)
+  // ✅ delivery_info JSONB ko safely parse karo (agar hai to)
+  const deliveryInfo =
+    typeof order.delivery_info === 'string'
+      ? JSON.parse(order.delivery_info)
+      : order.delivery_info || {}
+
+  // ✅ Smart Data Extraction (JSONB + direct columns dono se)
   const totalAmount = Number(order.total_amount ?? order.total ?? 0)
   const orderNumber = order.order_number || order.orderNumber || order.id
+
   const customerName =
+    deliveryInfo.customerName ||
+    deliveryInfo.customer_name ||
+    deliveryInfo.full_name ||
+    deliveryInfo.name ||
     order.customer_name ||
     order.customerName ||
-    order.full_name ||
-    order.name ||
     'Valued Customer'
-  const customerPhone = order.phone || order.customer_phone || order.customerPhone || ''
-  const customerEmail = order.email || order.customer_email || order.customerEmail || ''
-  const customerAddress = order.address || order.delivery_address || order.shipping_address || ''
-  const customerCity = order.city || ''
+
+  const customerPhone =
+    deliveryInfo.phone ||
+    deliveryInfo.customer_phone ||
+    order.phone ||
+    order.customer_phone ||
+    ''
+
+  const customerEmail =
+    deliveryInfo.email ||
+    deliveryInfo.customer_email ||
+    order.email ||
+    order.customer_email ||
+    ''
+
+  const customerAddress =
+    deliveryInfo.address ||
+    deliveryInfo.delivery_address ||
+    order.address ||
+    ''
+
+  const customerCity =
+    deliveryInfo.city ||
+    order.city ||
+    ''
+
   const paymentMethod = order.payment_method || order.paymentMethod || 'cod'
   const paymentStatus = order.payment_status || 'pending'
   const orderStatus = order.status || 'confirmed'
 
-  const trackUrl = `/track-order?order=${encodeURIComponent(orderNumber)}`
+  // ✅ Track URL (id aur order_number dono fallback ke sath)
+  const trackKey = order.order_number || order.id
+  const trackUrl = `/track-order?order=${encodeURIComponent(trackKey)}`
 
   return (
     <>
@@ -98,14 +129,13 @@ export default async function OrderConfirmationPage({
           max-width: 960px;
           margin: 0 auto;
         }
-        /* Top Back Button — ab proper visible button */
         .oc-back-btn {
           display: inline-flex;
           align-items: center;
           gap: 10px;
-          background: #ffffff;
-          border: 1px solid #d8d1c5;
-          color: #1d1c1a;
+          background: #1d1c1a;
+          border: 1px solid #1d1c1a;
+          color: #ffffff;
           padding: 12px 22px;
           font-size: 11px;
           font-weight: 700;
@@ -113,15 +143,15 @@ export default async function OrderConfirmationPage({
           text-transform: uppercase;
           text-decoration: none;
           transition: all 0.3s ease;
-          box-shadow: 0 2px 8px rgba(41, 39, 34, 0.06);
+          box-shadow: 0 4px 12px rgba(29, 28, 26, 0.15);
           border-radius: 999px;
         }
         .oc-back-btn:hover {
-          background: #1d1c1a;
+          background: #b49a62;
           color: #ffffff;
-          border-color: #1d1c1a;
+          border-color: #b49a62;
           transform: translateY(-2px);
-          box-shadow: 0 12px 24px -10px rgba(29, 28, 26, 0.45);
+          box-shadow: 0 12px 24px -10px rgba(180, 154, 98, 0.55);
         }
         .oc-back-btn svg {
           transition: transform 0.3s ease;
@@ -227,7 +257,6 @@ export default async function OrderConfirmationPage({
           line-height: 1.7;
         }
 
-        /* Order Number Box */
         .oc-order-box {
           margin: 32px auto 0;
           max-width: 440px;
@@ -258,13 +287,7 @@ export default async function OrderConfirmationPage({
           word-break: break-all;
           letter-spacing: 0.01em;
         }
-        .oc-order-hint {
-          font-size: 11px;
-          color: #9b9387;
-          margin: 8px 0 0;
-        }
 
-        /* Details Grid */
         .oc-grid {
           display: grid;
           grid-template-columns: 1fr 1fr;
@@ -339,7 +362,6 @@ export default async function OrderConfirmationPage({
           margin-top: 2px;
         }
 
-        /* Action Buttons */
         .oc-actions {
           margin-top: 40px;
           display: flex;
@@ -401,7 +423,6 @@ export default async function OrderConfirmationPage({
           text-decoration: underline;
         }
 
-        /* ✅ Responsive Media Queries */
         @media (max-width: 768px) {
           .oc-page {
             padding: 20px 14px 48px;
@@ -464,7 +485,6 @@ export default async function OrderConfirmationPage({
 
       <main className="oc-page">
         <div className="oc-wrap">
-          {/* ✅ Visible Back Button */}
           <Link href="/shop" className="oc-back-btn" aria-label="Continue shopping at ZUNLLY">
             <ArrowLeft size={16} strokeWidth={2.5} />
             <span>Continue Shopping</span>
@@ -474,7 +494,6 @@ export default async function OrderConfirmationPage({
             <div className="oc-top-bar" />
 
             <div className="oc-inner">
-              {/* Hero */}
               <div className="oc-hero">
                 <div className="oc-icon-wrap" aria-hidden="true">
                   <div className="oc-icon-ring" />
@@ -497,20 +516,16 @@ export default async function OrderConfirmationPage({
                   Hamari team jald hi aap ke order ko process karegi aur aap ko updates bhejti rahegi.
                 </p>
 
-                {/* Order Number */}
                 <div className="oc-order-box">
                   <p className="oc-order-label">
                     <ShieldCheck size={13} />
                     Your Order Number
                   </p>
                   <p className="oc-order-value">{orderNumber}</p>
-                 
                 </div>
               </div>
 
-              {/* Info Grid */}
               <div className="oc-grid">
-                {/* Payment */}
                 <article className="oc-info-card" aria-label="Payment details">
                   <h2 className="oc-info-title">
                     <span className="oc-dot" />
@@ -540,7 +555,6 @@ export default async function OrderConfirmationPage({
                   </div>
                 </article>
 
-                {/* Delivery */}
                 <article className="oc-info-card" aria-label="Delivery information">
                   <h2 className="oc-info-title">
                     <span className="oc-dot" />
@@ -573,7 +587,6 @@ export default async function OrderConfirmationPage({
                 </article>
               </div>
 
-              {/* Buttons */}
               <div className="oc-actions">
                 <Link
                   href={trackUrl}
@@ -594,7 +607,6 @@ export default async function OrderConfirmationPage({
                 </Link>
               </div>
 
-              {/* Footer help */}
               <p className="oc-footer-note">
                 Need help? Reach us on{' '}
                 <a

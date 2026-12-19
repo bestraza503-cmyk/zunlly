@@ -164,59 +164,61 @@ function CheckoutContent() {
       const orderId = result.order?.id || result.order?.order_number
       const orderNumber = result.order?.order_number || result.order?.id
 
-      const emailPayloadOwner = {
-        access_key: process.env.NEXT_PUBLIC_WEB3FORMS_KEY,
-        subject: "Good News! Your item is sold — ZUNLLY Order",
-        from_name: "ZUNLLY Website",
-        order_id: orderNumber || orderId || "N/A",
-        customer_name: form.customerName,
-        customer_email: form.email,
-        customer_phone: form.phone,
-        customer_address: `${form.address}, ${form.city}`,
-        payment_method: paymentMethod === 'cod' ? 'Cash on Delivery' : 'Advance Payment (5% off)',
-        order_items: JSON.stringify(
-          checkoutItems.map((item) => ({
-            name: item.name,
-            quantity: item.quantity,
-            price: item.price,
-            size: item.variant || null
-          }))
-        ),
-        subtotal: numericTotal,
-        shipping: shipping === 0 ? 'FREE' : shipping,
-        discount: discount,
-        grand_total: grandTotal,
-        notes: form.notes || 'None'
-      }
-
-      const emailPayloadCustomer = {
-        customerName: form.customerName,
-        customerEmail: form.email,
-        orderNumber: orderNumber || orderId,
-        items: checkoutItems.map((item) => ({
-          name: item.name,
-          quantity: item.quantity,
-          price: item.price,
-          size: item.variant || null
-        })),
-        grandTotal,
-        paymentMethod,
-        address: form.address,
-        city: form.city,
-        phone: form.phone,
-      }
-
+      // ✅ 1. OWNER EMAIL NOTIFICATION VIA WEB3FORMS (background)
       fetch("https://api.web3forms.com/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(emailPayloadOwner),
+        body: JSON.stringify({
+          access_key: process.env.NEXT_PUBLIC_WEB3FORMS_KEY,
+          subject: "Good News! Your item is sold — ZUNLLY Order",
+          from_name: "ZUNLLY Website",
+          order_id: orderNumber || orderId || "N/A",
+          customer_name: form.customerName,
+          customer_email: form.email,
+          customer_phone: form.phone,
+          customer_address: `${form.address}, ${form.city}`,
+          payment_method: paymentMethod === 'cod' ? 'Cash on Delivery' : 'Advance Payment (5% off)',
+          order_items: JSON.stringify(
+            checkoutItems.map((item) => ({
+              name: item.name,
+              quantity: item.quantity,
+              price: item.price,
+              size: item.variant || null
+            }))
+          ),
+          subtotal: numericTotal,
+          shipping: shipping === 0 ? 'FREE' : shipping,
+          discount: discount,
+          grand_total: grandTotal,
+          notes: form.notes || 'None'
+        }),
       }).catch(err => console.error("Owner email err:", err))
 
-      fetch(`/send-order-confirmation/${orderId}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(emailPayloadCustomer),
-      }).catch(err => console.error("Customer email err:", err))
+      // ✅ 2. CUSTOMER CONFIRMATION EMAIL VIA RESEND (await zaroori hai)
+      try {
+        await fetch(`/send-order-confirmation/${orderId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            customerName: form.customerName,
+            customerEmail: form.email,
+            orderNumber: orderNumber || orderId,
+            items: checkoutItems.map((item) => ({
+              name: item.name,
+              quantity: item.quantity,
+              price: item.price,
+              size: item.variant || null
+            })),
+            grandTotal,
+            paymentMethod,
+            address: form.address,
+            city: form.city,
+            phone: form.phone,
+          }),
+        })
+      } catch (customerEmailErr) {
+        console.error("Customer confirmation email error:", customerEmailErr)
+      }
 
       if (!buyNowId) await clearCart()
       
