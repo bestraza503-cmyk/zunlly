@@ -11,7 +11,7 @@ import { Banknote, CreditCard, UploadCloud, CheckCircle2, ShieldCheck, X, User }
 type PaymentMethod = 'cod' | 'advance'
 const ADVANCE_DISCOUNT_PERCENT = 5
 const FREE_SHIPPING_THRESHOLD = 5000
-const SHIPPING_FEE = 250
+const SHIPPING_FEE = 150 // ✅ 250 se 150 kar diya
 
 function CheckoutContent() {
   const router = useRouter()
@@ -32,7 +32,7 @@ function CheckoutContent() {
   const [loggedInUser, setLoggedInUser] = useState<any>(null)
   
   const [form, setForm] = useState({ 
-    customerName: '', phone: '', email: '', address: '', city: '', postalCode: '', notes: '' 
+    customerName: '', phone: '', email: '', address: '', city: '', notes: '' 
   })
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod')
   const [screenshot, setScreenshot] = useState<File | null>(null)
@@ -47,7 +47,6 @@ function CheckoutContent() {
     if (!supabase) return
 
     const fetchCheckoutData = async () => {
-      // ✅ 1. Check karo ke user login hai ya nahi
       const { data: { user } } = await supabase.auth.getUser()
       if (user) {
         setLoggedInUser(user)
@@ -58,7 +57,6 @@ function CheckoutContent() {
         }))
       }
 
-      // ✅ 2. Items fetch karo
       if (buyNowId) {
         const { data: product } = await supabase
           .from('products')
@@ -67,14 +65,13 @@ function CheckoutContent() {
           .single()
 
         if (product) {
-          // ✅ Sale Price Calculate karo
           const isOnSale = !!(product.sale_price && product.sale_end_date && new Date(product.sale_end_date) > new Date())
           const finalPrice = isOnSale ? (product.sale_price || product.price) : product.price
 
           setCheckoutItems([{
             id: product.id,
             name: product.name,
-            price: Number(finalPrice), // Ab sale price jayegi
+            price: Number(finalPrice),
             image: product.images?.[0] || '',
             quantity: buyQty
           }])
@@ -89,7 +86,6 @@ function CheckoutContent() {
 
   const numericTotal = useMemo(() => checkoutItems.reduce((sum, item) => sum + (Number(item.price) * item.quantity), 0), [checkoutItems])
   
-  // ✅ FREE DELIVERY: 5000 ya usse upar
   const shipping = numericTotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE
   const amountToFreeShipping = FREE_SHIPPING_THRESHOLD - numericTotal
   
@@ -127,12 +123,9 @@ function CheckoutContent() {
       formData.append('email', form.email)
       formData.append('address', form.address)
       formData.append('city', form.city)
-      formData.append('postalCode', form.postalCode || '')
       formData.append('notes', form.notes)
       formData.append('paymentMethod', paymentMethod)
       formData.append('idempotencyKey', idempotencyKey)
-      
-      console.log("🚀 Total Amount sent to API:", grandTotal) 
       formData.append('total_amount', grandTotal.toString()) 
       
       formData.append(
@@ -168,9 +161,66 @@ function CheckoutContent() {
         return
       }
 
+      const orderId = result.order?.id || result.order?.order_number
+      const orderNumber = result.order?.order_number || result.order?.id
+
+      const emailPayloadOwner = {
+        access_key: process.env.NEXT_PUBLIC_WEB3FORMS_KEY,
+        subject: "Good News! Your item is sold — ZUNLLY Order",
+        from_name: "ZUNLLY Website",
+        order_id: orderNumber || orderId || "N/A",
+        customer_name: form.customerName,
+        customer_email: form.email,
+        customer_phone: form.phone,
+        customer_address: `${form.address}, ${form.city}`,
+        payment_method: paymentMethod === 'cod' ? 'Cash on Delivery' : 'Advance Payment (5% off)',
+        order_items: JSON.stringify(
+          checkoutItems.map((item) => ({
+            name: item.name,
+            quantity: item.quantity,
+            price: item.price,
+            size: item.variant || null
+          }))
+        ),
+        subtotal: numericTotal,
+        shipping: shipping === 0 ? 'FREE' : shipping,
+        discount: discount,
+        grand_total: grandTotal,
+        notes: form.notes || 'None'
+      }
+
+      const emailPayloadCustomer = {
+        customerName: form.customerName,
+        customerEmail: form.email,
+        orderNumber: orderNumber || orderId,
+        items: checkoutItems.map((item) => ({
+          name: item.name,
+          quantity: item.quantity,
+          price: item.price,
+          size: item.variant || null
+        })),
+        grandTotal,
+        paymentMethod,
+        address: form.address,
+        city: form.city,
+        phone: form.phone,
+      }
+
+      fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(emailPayloadOwner),
+      }).catch(err => console.error("Owner email err:", err))
+
+      fetch(`/send-order-confirmation/${orderId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(emailPayloadCustomer),
+      }).catch(err => console.error("Customer email err:", err))
+
       if (!buyNowId) await clearCart()
       
-      router.push(`/order-confirmation/${result.order.id || result.order.order_number}`)
+      router.push(`/order-confirmation/${orderId}`)
       
     } catch (err: any) {
       console.error("Checkout Error:", err)
@@ -218,19 +268,7 @@ function CheckoutContent() {
                     <label className="grid gap-2 text-sm font-medium">Email Address<input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={inputClass} placeholder="you@example.com" /></label>
                   </div>
                   <label className="grid gap-2 text-sm font-medium">Complete Address<textarea required value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={inputClass} rows={3} placeholder="House/Flat no, Street, Area" /></label>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="grid gap-2 text-sm font-medium">City<input required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className={inputClass} placeholder="Karachi" /></label>
-                    {/* ✅ Postal Code — Optional */}
-                    <label className="grid gap-2 text-sm font-medium">
-                      Postal Code <span className="text-[10px] font-normal uppercase tracking-wider text-[#9b9387]">(Optional)</span>
-                      <input
-                        value={form.postalCode}
-                        onChange={(e) => setForm({ ...form, postalCode: e.target.value })}
-                        className={inputClass}
-                        placeholder="74000"
-                      />
-                    </label>
-                  </div>
+                  <label className="grid gap-2 text-sm font-medium">City<input required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className={inputClass} placeholder="Karachi" /></label>
                 </div>
               </section>
 
@@ -282,8 +320,6 @@ function CheckoutContent() {
                 </div>
                 <div className="space-y-3 text-sm text-[#d2cec7]">
                   <div className="flex justify-between"><span>Subtotal</span><span>PKR {formatPrice(numericTotal)}</span></div>
-                  
-                  {/* ✅ DELIVERY ROW + FREE HINT */}
                   <div>
                     <div className="flex justify-between">
                       <span>Delivery</span>
@@ -299,7 +335,6 @@ function CheckoutContent() {
                       </p>
                     )}
                   </div>
-
                   {discount > 0 && <div className="flex justify-between font-medium text-[#b49a62]"><span>Advance Discount (5%)</span><span>− PKR {formatPrice(discount)}</span></div>}
                 </div>
                 <div className="mt-6 flex items-baseline justify-between border-t border-white/15 pt-6"><span className="text-sm uppercase tracking-widest text-[#9b9387]">Total</span><span className="font-serif text-3xl text-white">PKR {formatPrice(grandTotal)}</span></div>
